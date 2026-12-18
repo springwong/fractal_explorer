@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#20183E">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Fractals">
     <title>Fractal Explorer</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
     <style>
         html, body {
             margin: 0;
@@ -42,9 +50,14 @@
         #fatal-error p { margin: 0; color: #b0b0b0; }
     </style>
     
+    
+    
+    
+    
 <script type="module">
-import init, * as bindings from '/fractal_explorer/fractal-explorer-1ee037c8178ba7c.js';
-const wasm = await init({ module_or_path: '/fractal_explorer/fractal-explorer-1ee037c8178ba7c_bg.wasm' });
+import init, * as bindings from '/fractal_explorer/fractal-explorer-7d4842d3869da6e0.js';
+
+const wasm = await init({ module_or_path: '/fractal_explorer/fractal-explorer-4b87461e697d4b7_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -53,7 +66,7 @@ window.wasmBindings = bindings;
 dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 
 </script>
-<link rel="modulepreload" href="/fractal_explorer/fractal-explorer-1ee037c8178ba7c.js" crossorigin="anonymous" integrity="sha384-rVD0NhPoMAGNTohawMBEialTazDYO7gtcX0h2nVqrBL+gqFFQZBhPf5jIXbeAu9B"><link rel="preload" href="/fractal_explorer/fractal-explorer-1ee037c8178ba7c_bg.wasm" crossorigin="anonymous" integrity="sha384-7+oGatCm4gqY0oGY6NWNVNYMF6uOBuEeKP4ye1MBYaxSNcVnlbBzx031z3YWeEsc" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/fractal_explorer/fractal-explorer-7d4842d3869da6e0.js" crossorigin="anonymous" integrity="sha384-UB5HiHi4FoMMDw8P9mOhz0bmMOnikWAhY+CBsF2RLKq36fJBA4LTaj09SqkX0OMG"><link rel="preload" href="/fractal_explorer/fractal-explorer-4b87461e697d4b7_bg.wasm" crossorigin="anonymous" integrity="sha384-7o0nlX/ZcOUdlSyWuwK3jyBMh0OATlBsprw4i+5aAbg4cHZ1/ApssJUGhcv/HF5p" as="fetch" type="application/wasm"></head>
 <body>
 <div id="fatal-error" role="alert" hidden>
     <div>
@@ -76,6 +89,12 @@ if (typeof GPUAdapter !== "undefined") {
 
 // Canvas sizing is handled by the Rust per-frame check which reads
 // canvas.clientWidth/Height and syncs the pixel buffer + wgpu surface.
+
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+}
 </script>
 </body>
 </html>
