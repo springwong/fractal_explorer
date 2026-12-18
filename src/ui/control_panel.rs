@@ -6,10 +6,9 @@ use glam::Vec2;
 
 const SWATCH_SIZE: f32 = 48.0;
 const SWATCH_GAP: f32 = 8.0;
-const COLOR_PANEL_MARGIN_X: f32 = 8.0;
+const COLOR_PANEL_PAD: f32 = 10.0;
 const COLOR_PANEL_COLUMNS: usize = 2;
-const COLOR_PANEL_WIDTH: f32 =
-    COLOR_PANEL_COLUMNS as f32 * SWATCH_SIZE + (COLOR_PANEL_COLUMNS - 1) as f32 * SWATCH_GAP + 2.0 * COLOR_PANEL_MARGIN_X;
+const COLOR_PANEL_HEADER_HEIGHT: f32 = 24.0;
 
 /// Action requested by the control panel
 #[derive(Clone, Debug)]
@@ -254,7 +253,8 @@ impl ControlPanel {
         action
     }
 
-    /// Right-side 2x7 color swatch panel (13 presets + Edit button as the 14th cell).
+    /// Right-side vertically centered floating 2x7 color swatch card (13 presets + Edit as the 14th cell).
+    /// Scales swatch size and spacing down automatically on smaller or shorter screens.
     fn show_color_panel(ctx: &egui::Context, color_scheme: &ColorScheme) -> Option<PanelAction> {
         let mut action = None;
         let presets = PresetPalettes::all();
@@ -264,57 +264,98 @@ impl ControlPanel {
             ColorScheme::Preset(_) => None,
         };
 
-        let frame = egui::Frame::side_top_panel(&ctx.style())
-            .inner_margin(egui::Margin::symmetric(COLOR_PANEL_MARGIN_X, 10.0));
+        let total_cells = presets.len() + 1; // 13 presets + Edit = 14 (2x7)
+        let rows = total_cells.div_ceil(COLOR_PANEL_COLUMNS);
 
-        egui::SidePanel::right("color_panel")
-            .resizable(false)
-            .exact_width(COLOR_PANEL_WIDTH)
-            .frame(frame)
+        let screen = ctx.screen_rect();
+        let scale = color_panel_scale(screen.size(), rows);
+        let swatch_size = (SWATCH_SIZE * scale).floor();
+        let gap = (SWATCH_GAP * scale).max(4.0).round();
+        let pad = (COLOR_PANEL_PAD * scale).max(6.0).round();
+        let edge_margin = (12.0 * scale).max(6.0).round();
+        let card_rounding = Rounding::same((14.0 * scale).max(8.0));
+
+        let frame = egui::Frame::none()
+            .fill(Color32::from_rgba_unmultiplied(24, 24, 30, 220))
+            .stroke(Stroke::new(1.2_f32, Color32::from_white_alpha(48)))
+            .rounding(card_rounding)
+            .inner_margin(egui::Margin::same(pad))
+            .shadow(egui::epaint::Shadow {
+                offset: EguiVec2::new(0.0, 4.0),
+                blur: 14.0,
+                spread: 0.0,
+                color: Color32::from_black_alpha(120),
+            });
+
+        egui::Area::new(egui::Id::new("color_panel"))
+            .anchor(Align2::RIGHT_CENTER, EguiVec2::new(-edge_margin, 0.0))
+            .order(egui::Order::Middle)
+            .fade_in(false)
+            .interactable(true)
             .show(ctx, |ui| {
-                ui.vertical_centered(|ui| {
-                    ui.label(
-                        egui::RichText::new("Colors")
-                            .size(16.0)
-                            .strong()
-                            .color(Color32::from_gray(235)),
-                    );
-                });
-                ui.add_space(8.0);
+                frame.show(ui, |ui| {
+                    let grid_width = COLOR_PANEL_COLUMNS as f32 * swatch_size
+                        + (COLOR_PANEL_COLUMNS - 1) as f32 * gap;
+                    ui.set_min_width(grid_width);
+                    ui.set_max_width(grid_width);
+                    ui.spacing_mut().item_spacing = EguiVec2::splat(gap);
 
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    let total_cells = presets.len() + 1; // 13 presets + Edit = 14 (2x7)
-                    let rows = total_cells.div_ceil(COLOR_PANEL_COLUMNS);
+                    ui.vertical_centered(|ui| {
+                        ui.label(
+                            egui::RichText::new("Colors")
+                                .size((15.0 * scale).max(11.0))
+                                .strong()
+                                .color(Color32::from_gray(235)),
+                        );
+                    });
 
                     for row in 0..rows {
                         ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing = EguiVec2::splat(SWATCH_GAP);
+                            ui.spacing_mut().item_spacing = EguiVec2::splat(gap);
                             for col in 0..COLOR_PANEL_COLUMNS {
                                 let idx = row * COLOR_PANEL_COLUMNS + col;
                                 if idx < presets.len() {
                                     let selected = current_preset == Some(idx);
                                     let swatch = PresetPalettes::swatch_colors(idx);
-                                    if draw_color_swatch_button(ui, &presets[idx].name, swatch, selected)
-                                        && !selected
+                                    if draw_color_swatch_button(
+                                        ui,
+                                        &presets[idx].name,
+                                        swatch,
+                                        swatch_size,
+                                        selected,
+                                    ) && !selected
                                     {
                                         action = Some(PanelAction::SelectPreset(idx));
                                     }
                                 } else if idx == presets.len() {
-                                    if draw_edit_palette_button(ui, custom_name) {
+                                    if draw_edit_palette_button(ui, swatch_size, custom_name) {
                                         action = Some(PanelAction::OpenPaletteEditor);
                                     }
                                 }
                             }
                         });
-                        if row + 1 < rows {
-                            ui.add_space(SWATCH_GAP);
-                        }
                     }
                 });
             });
 
         action
     }
+}
+
+/// Compute scale factor in `[0.55, 1.0]` so the floating 2x7 color card always fits comfortably
+/// inside `screen_size` on tablets, phones, and small windows.
+fn color_panel_scale(screen_size: EguiVec2, rows: usize) -> f32 {
+    let base_w = COLOR_PANEL_COLUMNS as f32 * SWATCH_SIZE
+        + (COLOR_PANEL_COLUMNS - 1) as f32 * SWATCH_GAP
+        + 2.0 * COLOR_PANEL_PAD;
+    let base_h = COLOR_PANEL_HEADER_HEIGHT
+        + rows as f32 * SWATCH_SIZE
+        + rows.saturating_sub(1) as f32 * SWATCH_GAP
+        + 2.0 * COLOR_PANEL_PAD;
+
+    let max_h = (screen_size.y - 24.0).max(160.0);
+    let max_w = (screen_size.x * 0.28).max(72.0);
+    (max_h / base_h).min(max_w / base_w).clamp(0.55, 1.0)
 }
 
 /// Compact vector fullscreen toggle button (four corner brackets) for web/tablet browsers.
@@ -467,16 +508,17 @@ fn draw_color_swatch_button(
     ui: &mut egui::Ui,
     name: &str,
     colors: &[[f32; 3]],
+    size: f32,
     selected: bool,
 ) -> bool {
-    let (rect, response) = ui.allocate_exact_size(EguiVec2::splat(SWATCH_SIZE), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(EguiVec2::splat(size), Sense::click());
     let response = response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(name);
 
     let hovered = response.hovered();
     let draw_rect = if hovered { rect.expand(1.5) } else { rect };
-    let radius = 10.0;
+    let radius = (size * 0.21).clamp(5.0, 10.0);
     let rounding = Rounding::same(radius);
     let painter = ui.painter();
 
@@ -524,21 +566,21 @@ fn draw_color_swatch_button(
 }
 
 /// 14th cell in the 2x7 color grid: opens the custom Palette Editor.
-fn draw_edit_palette_button(ui: &mut egui::Ui, custom_name: Option<&str>) -> bool {
+fn draw_edit_palette_button(ui: &mut egui::Ui, size: f32, custom_name: Option<&str>) -> bool {
     let is_custom = custom_name.is_some();
     let tooltip = match custom_name {
         Some(name) => format!("Edit Palette (Custom: {name})"),
         None => "Edit Palette...".to_string(),
     };
 
-    let (rect, response) = ui.allocate_exact_size(EguiVec2::splat(SWATCH_SIZE), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(EguiVec2::splat(size), Sense::click());
     let response = response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(tooltip);
 
     let hovered = response.hovered();
     let draw_rect = if hovered { rect.expand(1.5) } else { rect };
-    let radius = 10.0;
+    let radius = (size * 0.21).clamp(5.0, 10.0);
     let rounding = Rounding::same(radius);
     let painter = ui.painter();
 
@@ -550,8 +592,11 @@ fn draw_edit_palette_button(ui: &mut egui::Ui, custom_name: Option<&str>) -> boo
     painter.rect_filled(draw_rect, rounding, bg);
 
     // Three miniature colorful slider bars (vector-drawn so it never depends on emoji fonts)
-    let bar_left = draw_rect.left() + 10.0;
-    let bar_right = draw_rect.right() - 10.0;
+    let inset_x = (draw_rect.width() * 0.20).max(5.0);
+    let bar_left = draw_rect.left() + inset_x;
+    let bar_right = draw_rect.right() - inset_x;
+    let line_width = (size / SWATCH_SIZE * 2.0).max(1.4);
+    let knob_radius = (size / SWATCH_SIZE * 3.6).max(2.3);
     let rows: [(f32, f32, Color32); 3] = [
         (0.24, 0.30, Color32::from_rgb(245, 78, 94)),
         (0.42, 0.70, Color32::from_rgb(48, 192, 248)),
@@ -561,17 +606,17 @@ fn draw_edit_palette_button(ui: &mut egui::Ui, custom_name: Option<&str>) -> boo
         let y = draw_rect.top() + draw_rect.height() * y_frac;
         painter.line_segment(
             [Pos2::new(bar_left, y), Pos2::new(bar_right, y)],
-            Stroke::new(2.0_f32, Color32::from_gray(145)),
+            Stroke::new(line_width, Color32::from_gray(145)),
         );
         let knob_x = bar_left + (bar_right - bar_left) * knob_frac;
-        painter.circle_filled(Pos2::new(knob_x, y), 3.6, color);
+        painter.circle_filled(Pos2::new(knob_x, y), knob_radius, color);
     }
 
     painter.text(
-        Pos2::new(draw_rect.center().x, draw_rect.bottom() - 9.0),
+        Pos2::new(draw_rect.center().x, draw_rect.bottom() - (draw_rect.height() * 0.19)),
         Align2::CENTER_CENTER,
         "Edit",
-        FontId::proportional(11.0),
+        FontId::proportional((size * 0.23).max(8.5)),
         Color32::from_gray(235),
     );
 
@@ -681,5 +726,17 @@ mod tests {
                 assert!(uv <= threshold + 1e-4);
             }
         }
+    }
+
+    #[test]
+    fn color_panel_scales_down_on_small_screens() {
+        let tablet = color_panel_scale(EguiVec2::new(1280.0, 800.0), 7);
+        assert!((tablet - 1.0).abs() < 1e-5, "tablet should stay full size, got {tablet}");
+
+        let short_landscape = color_panel_scale(EguiVec2::new(800.0, 380.0), 7);
+        assert!(short_landscape < 0.9 && short_landscape >= 0.55);
+
+        let narrow_phone = color_panel_scale(EguiVec2::new(360.0, 740.0), 7);
+        assert!(narrow_phone < 0.9 && narrow_phone >= 0.55);
     }
 }
