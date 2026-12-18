@@ -430,6 +430,16 @@ impl App {
             PanelAction::ResizeCanvas => {
                 self.pending_resize_canvas = true;
             }
+            #[cfg(target_arch = "wasm32")]
+            PanelAction::ToggleFullscreen => {
+                if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+                    if doc.fullscreen_element().is_some() {
+                        doc.exit_fullscreen();
+                    } else if let Some(el) = doc.document_element() {
+                        let _ = el.request_fullscreen();
+                    }
+                }
+            }
             PanelAction::None => {}
         }
 
@@ -988,19 +998,24 @@ impl App {
     }
 
     fn is_touch_over_ui(&self, pos: Vec2) -> bool {
+        if self.fractal_picker.is_open() {
+            return true;
+        }
         if let Some(ref ui) = self.ui {
-            // Check if touch position is inside any egui area by querying layer rects
-            let egui_pos = egui::pos2(pos.x, pos.y);
-            ui.egui_ctx.available_rect(); // ensure ctx is up to date
-            // Use the panel width: if the touch is within the panel region, it's over UI
-            let panel_rect = ui.egui_ctx.memory(|mem| {
-                mem.area_rect(egui::Id::new("control_panel"))
-            });
-            if let Some(rect) = panel_rect {
-                rect.contains(egui_pos)
-            } else {
-                false
+            // Convert physical touch coordinates to egui logical points
+            let ppp = ui.egui_ctx.pixels_per_point().max(1.0);
+            let egui_pos = egui::pos2(pos.x / ppp, pos.y / ppp);
+
+            if ui.egui_ctx.layer_id_at(egui_pos).is_some() {
+                return true;
             }
+
+            ui.egui_ctx.memory(|mem| {
+                ["control_panel", "color_panel", "Palette Editor"]
+                    .iter()
+                    .filter_map(|id| mem.area_rect(egui::Id::new(*id)))
+                    .any(|rect| rect.contains(egui_pos))
+            })
         } else {
             false
         }

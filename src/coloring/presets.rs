@@ -4,6 +4,36 @@ use super::palette::{ColorStop, Palette};
 pub struct PresetPalettes;
 
 impl PresetPalettes {
+    /// Representative 2-3 swatch colors for each built-in preset (same order as `all()`).
+    const SWATCHES: &'static [&'static [[f32; 3]]] = &[
+        // 0: Smooth Rainbow
+        &[[0.92, 0.20, 0.20], [0.95, 0.88, 0.18], [0.18, 0.52, 0.95]],
+        // 1: Fire
+        &[[0.55, 0.04, 0.02], [1.00, 0.48, 0.00], [1.00, 0.95, 0.25]],
+        // 2: Ocean
+        &[[0.04, 0.12, 0.45], [0.00, 0.65, 0.72], [0.65, 1.00, 0.90]],
+        // 3: Grayscale (2-tone)
+        &[[0.12, 0.12, 0.14], [0.94, 0.94, 0.96]],
+        // 4: Electric
+        &[[0.10, 0.05, 0.82], [0.00, 0.84, 1.00], [1.00, 0.98, 0.22]],
+        // 5: Copper
+        &[[0.32, 0.14, 0.04], [0.80, 0.48, 0.18], [1.00, 0.90, 0.68]],
+        // 6: Nebula
+        &[[0.42, 0.10, 0.10], [0.68, 0.34, 0.48], [0.80, 0.60, 1.00]],
+        // 7: Gold & Silver
+        &[[0.07, 0.10, 0.24], [0.96, 0.78, 0.30], [0.78, 0.82, 0.88]],
+        // 8: Stained Glass
+        &[[0.72, 0.13, 0.19], [0.18, 0.54, 0.35], [0.14, 0.32, 0.68]],
+        // 9: Sakura
+        &[[0.38, 0.16, 0.29], [0.98, 0.73, 0.80], [0.70, 0.78, 0.62]],
+        // 10: Twilight
+        &[[0.12, 0.09, 0.34], [0.85, 0.36, 0.52], [0.99, 0.74, 0.48]],
+        // 11: Jade
+        &[[0.03, 0.24, 0.24], [0.36, 0.72, 0.58], [0.86, 0.71, 0.35]],
+        // 12: Ink Wash (2-tone)
+        &[[0.95, 0.92, 0.84], [0.17, 0.23, 0.34]],
+    ];
+
     /// All built-in presets. Indices 0-3 match the old hardcoded shader color schemes.
     pub fn all() -> Vec<Palette> {
         vec![
@@ -21,6 +51,11 @@ impl PresetPalettes {
             Self::jade(),
             Self::ink_wash(),
         ]
+    }
+
+    /// Representative 2-3 swatch colors for preset `index`.
+    pub fn swatch_colors(index: usize) -> &'static [[f32; 3]] {
+        Self::SWATCHES.get(index).copied().unwrap_or(Self::SWATCHES[0])
     }
 
     /// Preset 0: Smooth Rainbow — matches old colorize_smooth (HSV rainbow)
@@ -175,5 +210,25 @@ impl PresetPalettes {
             ColorStop { position: 0.85, color: [0.16, 0.22, 0.32] },
             ColorStop { position: 1.0 , color: [0.95, 0.92, 0.84] },
         ])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_preset_has_two_or_three_swatch_colors() {
+        let presets = PresetPalettes::all();
+        assert_eq!(presets.len(), PresetPalettes::SWATCHES.len());
+        for i in 0..presets.len() {
+            let swatch = PresetPalettes::swatch_colors(i);
+            assert!(
+                (2..=3).contains(&swatch.len()),
+                "preset {i} ({}) has {} swatch colors",
+                presets[i].name,
+                swatch.len()
+            );
+        }
     }
 }

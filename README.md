@@ -57,9 +57,9 @@ Open http://127.0.0.1:8080 in a WebGPU-capable browser (Chrome 113+, Edge 113+).
 3. **Replace old files with new build:**
 
    ```bash
-   git rm -f *.js *.wasm index.html 2>/dev/null
+   git rm -f --ignore-unmatch *.js *.wasm *.png manifest.json index.html
    cp dist/* .
-   git add index.html fractal-explorer-*.js fractal-explorer-*_bg.wasm
+   git add index.html manifest.json sw.js icon-192.png icon-512.png fractal-explorer-*.js fractal-explorer-*_bg.wasm
    ```
 
 4. **Commit and push:**
@@ -79,7 +79,7 @@ Open http://127.0.0.1:8080 in a WebGPU-capable browser (Chrome 113+, Edge 113+).
 ### One-liner
 
 ```bash
-trunk build --release && git stash && git switch gh-pages && git rm -f *.js *.wasm index.html 2>/dev/null && cp dist/* . && git add index.html fractal-explorer-*.js fractal-explorer-*_bg.wasm && git commit -m "Deploy" && git push origin gh-pages && git switch main && git stash pop
+trunk build --release && git stash && git switch gh-pages && git rm -f --ignore-unmatch *.js *.wasm *.png manifest.json index.html && cp dist/* . && git add index.html manifest.json sw.js icon-192.png icon-512.png fractal-explorer-*.js fractal-explorer-*_bg.wasm && git commit -m "Deploy" && git push origin gh-pages && git switch main && git stash pop
 ```
 
 ### GitHub Pages Setup (first time only)
@@ -90,6 +90,10 @@ trunk build --release && git stash && git switch gh-pages && git rm -f *.js *.wa
 4. Click **Save**
 
 The site will be available at `https://<username>.github.io/<repo-name>/`.
+
+### Installing as a Fullscreen PWA (Android Tablet / Chrome)
+
+Once deployed on GitHub Pages (HTTPS), open the URL in Chrome on your tablet and choose **Install app** (or **Add to Home screen**) from the Chrome menu. Launching from the home screen opens Fractal Explorer in fullscreen mode without the browser address bar.
 
 ### Note on `public_url`
 
