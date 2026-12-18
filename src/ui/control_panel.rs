@@ -253,6 +253,21 @@ impl ControlPanel {
         action
     }
 
+    /// Returns true if a point in egui logical coordinates lies over any visible UI element
+    /// (left control panel, floating right color card, Fractal Picker, Palette Editor, or popups),
+    /// and false on the open fractal canvas.
+    pub fn is_point_over_ui(ctx: &egui::Context, pos: Pos2) -> bool {
+        if !ctx.available_rect().contains(pos) {
+            return true;
+        }
+        if let Some(layer) = ctx.layer_id_at(pos) {
+            if layer.order != egui::Order::Background {
+                return true;
+            }
+        }
+        false
+    }
+
     /// Right-side vertically centered floating 2x7 color swatch card (13 presets + Edit as the 14th cell).
     /// Scales swatch size and spacing down automatically on smaller or shorter screens.
     fn show_color_panel(ctx: &egui::Context, color_scheme: &ColorScheme) -> Option<PanelAction> {
@@ -738,5 +753,79 @@ mod tests {
 
         let narrow_phone = color_panel_scale(EguiVec2::new(360.0, 740.0), 7);
         assert!(narrow_phone < 0.9 && narrow_phone >= 0.55);
+    }
+
+    #[test]
+    fn hit_test_distinguishes_ui_from_open_canvas() {
+        let ctx = egui::Context::default();
+        let mut fractal = FractalType::Mandelbrot;
+        let mut color = ColorScheme::Preset(0);
+        let mut max_iter = 256u32;
+        let mut rec = RecordingState::default();
+
+        for _ in 0..3 {
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, EguiVec2::new(1280.0, 800.0))),
+                ..Default::default()
+            };
+            let _ = ctx.run(raw, |ctx| {
+                ControlPanel::show(
+                    ctx,
+                    &mut fractal,
+                    &mut color,
+                    &mut max_iter,
+                    60.0,
+                    glam::DVec2::ZERO,
+                    1.0,
+                    0.0,
+                    false,
+                    false,
+                    Vec2::ZERO,
+                    &mut rec,
+                );
+            });
+        }
+
+        // Open fractal canvas points MUST NOT be treated as UI
+        assert!(!ControlPanel::is_point_over_ui(&ctx, Pos2::new(640.0, 400.0)), "canvas center");
+        assert!(!ControlPanel::is_point_over_ui(&ctx, Pos2::new(1200.0, 40.0)), "above floating color card");
+        assert!(!ControlPanel::is_point_over_ui(&ctx, Pos2::new(1200.0, 760.0)), "below floating color card");
+
+        // UI elements MUST be treated as UI
+        assert!(ControlPanel::is_point_over_ui(&ctx, Pos2::new(100.0, 400.0)), "left control panel");
+        assert!(ControlPanel::is_point_over_ui(&ctx, Pos2::new(1200.0, 400.0)), "right floating color card");
+
+        // Mouse drag on open canvas must NOT be consumed by egui
+        let raw_drag = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, EguiVec2::new(1280.0, 800.0))),
+            events: vec![
+                egui::Event::PointerMoved(Pos2::new(640.0, 400.0)),
+                egui::Event::PointerButton {
+                    pos: Pos2::new(640.0, 400.0),
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+            ..Default::default()
+        };
+        let _ = ctx.run(raw_drag, |ctx| {
+            ControlPanel::show(
+                ctx,
+                &mut fractal,
+                &mut color,
+                &mut max_iter,
+                60.0,
+                glam::DVec2::ZERO,
+                1.0,
+                0.0,
+                false,
+                false,
+                Vec2::ZERO,
+                &mut rec,
+            );
+        });
+        assert!(!ctx.wants_pointer_input(), "egui should not want pointer input on open canvas");
+        assert!(!ctx.is_using_pointer(), "egui should not consume drag on open canvas");
     }
 }

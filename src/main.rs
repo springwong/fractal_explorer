@@ -1002,20 +1002,15 @@ impl App {
             return true;
         }
         if let Some(ref ui) = self.ui {
-            // Convert physical touch coordinates to egui logical points
-            let ppp = ui.egui_ctx.pixels_per_point().max(1.0);
+            // Convert physical touch coordinates to egui logical points (matching egui-winit)
+            let ppp = self
+                .window
+                .as_ref()
+                .map(|w| w.scale_factor() as f32 * ui.egui_ctx.zoom_factor())
+                .unwrap_or_else(|| ui.egui_ctx.pixels_per_point())
+                .max(1.0);
             let egui_pos = egui::pos2(pos.x / ppp, pos.y / ppp);
-
-            if ui.egui_ctx.layer_id_at(egui_pos).is_some() {
-                return true;
-            }
-
-            ui.egui_ctx.memory(|mem| {
-                ["control_panel", "color_panel", "Palette Editor"]
-                    .iter()
-                    .filter_map(|id| mem.area_rect(egui::Id::new(*id)))
-                    .any(|rect| rect.contains(egui_pos))
-            })
+            ControlPanel::is_point_over_ui(&ui.egui_ctx, egui_pos)
         } else {
             false
         }
@@ -1178,10 +1173,19 @@ impl ApplicationHandler<AppEvent> for App {
             return;
         }
 
-        // Always handle touch events for mobile pan/zoom, even if egui consumed them
+        // Always handle touch events for mobile pan/zoom, even if egui consumed them.
+        // Only start tracking touches that begin on open canvas; once tracked, always
+        // forward Moved/Ended/Cancelled so fingers drifting over UI don't get stuck.
         if let WindowEvent::Touch(touch) = &event {
+            use winit::event::TouchPhase;
             let touch_pos = Vec2::new(touch.location.x as f32, touch.location.y as f32);
-            if !self.is_touch_over_ui(touch_pos) {
+            let should_handle = match touch.phase {
+                TouchPhase::Started => !self.is_touch_over_ui(touch_pos),
+                TouchPhase::Moved | TouchPhase::Ended | TouchPhase::Cancelled => {
+                    self.touches.contains_key(&touch.id)
+                }
+            };
+            if should_handle {
                 self.handle_touch(*touch);
             }
         }
