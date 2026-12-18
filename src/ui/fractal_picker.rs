@@ -136,9 +136,53 @@ impl FractalPicker {
                 painter.text(
                     Pos2::new(panel.center().x, panel.top() + gap + 46.0 * scale),
                     Align2::CENTER_CENTER,
-                    "Press its letter or click its picture   ·   Space to go back",
+                    "Tap a picture or press its letter   ·   Space to go back",
                     FontId::proportional(16.0 * scale),
                     Color32::from_gray(190),
+                );
+
+                // Close button in the top-right corner of the picker header (minimum 44pt for touch)
+                let close_diameter = (48.0 * scale).max(44.0);
+                let close_radius = close_diameter * 0.5;
+                let close_center = Pos2::new(
+                    (panel.right() - gap - close_radius).min(screen.right() - 16.0 - close_radius),
+                    (panel.top() + gap + 24.0 * scale).max(screen.top() + 16.0 + close_radius),
+                );
+                let close_rect = Rect::from_center_size(close_center, Vec2::splat(close_diameter));
+                let close_resp = ui
+                    .interact(close_rect, ui.id().with("close_button"), Sense::click())
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text("Close");
+                if close_resp.clicked() {
+                    dismissed = true;
+                }
+                let close_hovered = close_resp.hovered();
+                let close_fill = if close_hovered {
+                    Color32::from_rgb(220, 68, 68)
+                } else {
+                    Color32::from_rgba_unmultiplied(52, 52, 64, 230)
+                };
+                let close_stroke = Stroke::new(
+                    if close_hovered { 2.5_f32 } else { 2.0_f32 },
+                    Color32::from_white_alpha(if close_hovered { 255 } else { 200 }),
+                );
+                let painter = ui.painter();
+                painter.circle(close_center, close_radius, close_fill, close_stroke);
+                let arm = close_radius * 0.42;
+                let x_stroke = Stroke::new(3.0_f32, Color32::WHITE);
+                painter.line_segment(
+                    [
+                        close_center + Vec2::new(-arm, -arm),
+                        close_center + Vec2::new(arm, arm),
+                    ],
+                    x_stroke,
+                );
+                painter.line_segment(
+                    [
+                        close_center + Vec2::new(arm, -arm),
+                        close_center + Vec2::new(-arm, arm),
+                    ],
+                    x_stroke,
                 );
 
                 for (index, fractal) in FractalType::ALL.iter().enumerate() {
